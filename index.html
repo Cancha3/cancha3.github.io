@@ -207,7 +207,9 @@ a.btn{text-decoration:none}
 .rev{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;padding:24px;flex-direction:column;gap:18px}
 .rev.on{display:flex}
 .rev .carta{width:min(260px,70vw);animation:flip .7s both}
-.rev h2{font-family:var(--display);font-weight:700;font-size:30px;text-transform:uppercase;text-align:center}
+.rev .gana{background:#fff;color:#111;border-radius:18px;padding:22px;max-width:360px;text-align:center}.rev .gana b{font-family:var(--display);font-size:34px;text-transform:uppercase;line-height:1;display:block}.rev .gana p{margin-top:10px}.rev .gana .gana-s{font-size:14px;opacity:.7}
+.gan-lista{margin-top:12px;border-top:1px solid currentColor;padding-top:8px;font-size:14px}.gan-lista p{margin-top:6px}
+.rev h2{color:#fff;font-family:var(--display);font-weight:700;font-size:30px;text-transform:uppercase;text-align:center}
 @keyframes flip{from{transform:perspective(900px) rotateY(90deg)}to{transform:perspective(900px) rotateY(0)}}
 @media (prefers-reduced-motion:reduce){
   .estadio.bump svg{animation:none}
@@ -259,7 +261,7 @@ a.btn{text-decoration:none}
 // ==========================================================
 const CFG = {
   "tema": "claro",
-  "premio": "Premio por definir",
+  "premio": "3 cuartos de cancha gratis",
   "formulario": {
     "action": "https://docs.google.com/forms/d/e/1FAIpQLSfr5E5fCUB12Q_09MCYEA6JP2ykw2Na4cB4ZPiSjh36N3a1hQ/formResponse",
     "entryNombre": "entry.658583770",
@@ -792,7 +794,16 @@ function desbloquear(){
   /* un pedido = una carta sorpresa al azar, de las que todavía no tiene (da igual qué compró) */
   const nuevas = []; const faltan = CARDS.filter(c => !album.abiertas.includes(c.id));
   if(faltan.length){ const c = faltan[Math.floor(Math.random() * faltan.length)]; album.abiertas.push(c.id); nuevas.push(c); }
-  album.pedidos++; store.set("c3_album", album); renderAlbum();
+  album.pedidos++;
+  /* ¿completó las cartas? Se anuncia el premio, se guarda el comprobante y el álbum parte de nuevo */
+  const gana = CARDS.every(c => album.abiertas.includes(c.id));
+  if(gana){
+    album.ganados = album.ganados || [];
+    album.ganados.push(new Date().toLocaleDateString("es-CL", {day: "numeric", month: "long"}) + ", " + new Date().toLocaleTimeString("es-CL", {hour: "2-digit", minute: "2-digit"}));
+    album.abiertas = [];
+  }
+  store.set("c3_album", album); renderAlbum();
+  if(gana) nuevas.push("GANA");
   if(nuevas.length) showRev(nuevas);
 }
 function renderTicket(){
@@ -839,15 +850,20 @@ function renderAlbum(){
   $("#prog-n").textContent = n + "/" + tot; $("#prog-bar").style.width = (100 * n / tot) + "%";
   const pr = $("#premio"); const comp = n >= tot;
   pr.className = "premio" + (comp ? " ok" : "");
-  pr.innerHTML = comp
-    ? '<b>¡Álbum completo!</b>Muestra esta pantalla en el mostrador para recibir: ' + CFG.premio
-    : '<b>Al completar las ' + tot + ' cartas</b>' + CFG.premio;
+  const gan = album.ganados || [];
+  pr.innerHTML = '<b>Al completar las ' + tot + ' cartas</b>' + CFG.premio +
+    (gan.length ? '<div class="gan-lista">' + gan.map(f => '<p>🏆 Premio ganado el ' + f + ': muestra esta pantalla en el mostrador.</p>').join("") + '</div>' : '');
 }
 let cola = [];
 function showRev(cs){ cola = cs.slice(); nextRev(); }
 function nextRev(){
   const r = $("#rev"); const c = cola.shift();
   if(!c){ r.classList.remove("on"); return; }
+  if(c === "GANA"){
+    r.innerHTML = '<h2>¡Completaste el álbum!</h2><div class="gana"><b>' + CFG.premio + '</b><p>Muestra esta pantalla en el mostrador para recibir tu premio.</p><p class="gana-s">Tu álbum parte de nuevo: ¡a juntar las ' + CARDS.length + ' cartas otra vez!</p></div>';
+    const b0 = document.createElement("button"); b0.className = "btn"; b0.type = "button"; b0.textContent = "Entendido"; b0.onclick = nextRev; r.appendChild(b0);
+    r.classList.add("on"); b0.focus(); return;
+  }
   r.innerHTML = '<h2>¡Carta nueva!</h2>'; r.appendChild(cartaEl(c, true));
   const b = document.createElement("button"); b.className = "btn"; b.type = "button";
   b.textContent = cola.length ? "Siguiente carta" : "Seguir"; b.onclick = nextRev; r.appendChild(b);
